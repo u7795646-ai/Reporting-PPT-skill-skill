@@ -1,0 +1,4 @@
+interface:
+  display_name: "Reporting PPT Skill"
+  short_description: "将发言稿转成淡雅、克制且经过逐页验收的演示文稿"
+  default_prompt: "Use $reporting-ppt-skill to turn my speech into an understated, reviewed HTML presentation and optional PowerPoint."

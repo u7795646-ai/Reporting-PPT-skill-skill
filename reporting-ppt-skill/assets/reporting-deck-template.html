@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reporting PPT</title>
+  <style>
+    :root {
+      --slide-w: 1600;
+      --slide-h: 900;
+      --paper: #f4f3ef;
+      --surface: #ebece8;
+      --ink: #252a29;
+      --muted: #68716e;
+      --accent: #718a82;
+      --accent-soft: #dce5e1;
+      --line: rgba(37, 42, 41, .14);
+      --shadow: 0 24px 80px rgba(31, 38, 36, .14);
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+        "Hiragino Sans GB", "Microsoft YaHei", Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; }
+    body {
+      overflow: hidden;
+      color: var(--ink);
+      background: #dfe2df;
+      font-family: var(--font);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app { height: 100%; display: grid; grid-template-rows: 1fr 68px; }
+    .viewport { min-height: 0; position: relative; overflow: hidden; }
+    .stage {
+      position: absolute;
+      left: 50%; top: 50%;
+      width: calc(var(--slide-w) * 1px);
+      height: calc(var(--slide-h) * 1px);
+      transform-origin: center center;
+      transform: translate(-50%, -50%) scale(var(--scale, .5));
+      background: var(--paper);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .slide {
+      position: absolute;
+      inset: 0;
+      display: none;
+      padding: 92px 104px 86px;
+      background:
+        radial-gradient(circle at 88% 12%, rgba(113, 138, 130, .12), transparent 28%),
+        var(--paper);
+    }
+    .slide.is-active { display: block; }
+    .slide::after {
+      content: attr(data-section);
+      position: absolute;
+      right: 104px; bottom: 38px;
+      color: var(--muted);
+      font-size: 17px;
+      letter-spacing: .12em;
+    }
+
+    .eyebrow {
+      margin: 0 0 34px;
+      color: var(--accent);
+      font-size: 22px;
+      font-weight: 650;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+    }
+    h1, h2 { margin: 0; letter-spacing: -.035em; line-height: 1.08; }
+    h1 { max-width: 1040px; font-size: 92px; font-weight: 680; }
+    h2 { max-width: 1180px; font-size: 68px; font-weight: 660; }
+    .lead {
+      max-width: 920px;
+      margin: 38px 0 0;
+      color: var(--muted);
+      font-size: 31px;
+      line-height: 1.55;
+    }
+    .rule { width: 116px; height: 4px; margin-top: 48px; background: var(--accent); }
+    .meta {
+      position: absolute;
+      left: 104px; bottom: 78px;
+      display: flex; gap: 26px;
+      color: var(--muted);
+      font-size: 18px;
+      letter-spacing: .08em;
+    }
+
+    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; margin-top: 58px; }
+    .card {
+      min-height: 330px;
+      padding: 38px;
+      border: 1px solid var(--line);
+      border-radius: 28px;
+      background: rgba(255, 255, 255, .46);
+    }
+    .card-index { color: var(--accent); font-size: 18px; letter-spacing: .14em; }
+    .card h3 { margin: 44px 0 18px; font-size: 36px; line-height: 1.18; }
+    .card p { margin: 0; color: var(--muted); font-size: 23px; line-height: 1.55; }
+    aside.notes { display: none; }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 10px 18px;
+      border-top: 1px solid rgba(37, 42, 41, .1);
+      background: rgba(244, 243, 239, .94);
+      backdrop-filter: blur(14px);
+    }
+    button {
+      min-width: 46px; height: 44px; padding: 0 16px;
+      border: 1px solid var(--line); border-radius: 14px;
+      color: var(--ink); background: rgba(255,255,255,.62);
+      font: 600 14px/1 var(--font); cursor: pointer;
+    }
+    button:hover { background: #fff; }
+    .counter { min-width: 72px; text-align: center; color: var(--muted); font-size: 14px; }
+
+    .notes-panel {
+      position: fixed; right: 20px; bottom: 84px;
+      width: min(440px, calc(100vw - 40px)); max-height: 48vh;
+      overflow: auto; padding: 24px;
+      border: 1px solid var(--line); border-radius: 20px;
+      background: rgba(250, 250, 247, .98); box-shadow: var(--shadow);
+      color: var(--ink); font-size: 17px; line-height: 1.65;
+    }
+    .notes-panel[hidden] { display: none; }
+
+    body.is-overview { overflow: auto; }
+    body.is-overview .app { display: block; }
+    body.is-overview .viewport { min-height: 100vh; padding: 32px; overflow: visible; }
+    body.is-overview .stage {
+      position: static; width: auto; height: auto;
+      transform: none; background: transparent; box-shadow: none;
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 24px;
+    }
+    body.is-overview .slide {
+      position: relative; inset: auto; display: block;
+      width: 100%; aspect-ratio: 16 / 9; padding: 28px 32px;
+      overflow: hidden; border-radius: 14px; box-shadow: 0 10px 32px rgba(31,38,36,.12);
+      cursor: pointer;
+    }
+    body.is-overview .slide h1 { font-size: clamp(28px, 4vw, 48px); }
+    body.is-overview .slide h2 { font-size: clamp(25px, 3vw, 40px); }
+    body.is-overview .slide .lead { margin-top: 16px; font-size: 16px; }
+    body.is-overview .slide .grid { margin-top: 18px; gap: 10px; }
+    body.is-overview .slide .card { min-height: 120px; padding: 14px; border-radius: 12px; }
+    body.is-overview .slide .card h3 { margin: 12px 0 6px; font-size: 18px; }
+    body.is-overview .slide .card p, body.is-overview .slide .meta,
+    body.is-overview .slide::after { font-size: 11px; }
+    body.is-overview .toolbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; }
+
+    @media print {
+      body { overflow: visible; background: #fff; }
+      .app, .viewport { display: block; overflow: visible; }
+      .stage { position: static; width: auto; height: auto; transform: none; box-shadow: none; }
+      .slide { position: relative; display: block; width: 1600px; height: 900px; break-after: page; }
+      .toolbar, .notes-panel { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <div class="viewport" aria-live="polite">
+      <div class="stage" id="stage">
+        <section class="slide is-active" data-section="01 · 开场">
+          <p class="eyebrow">Reporting · 2026</p>
+          <h1>把复杂信息，讲得清楚而从容</h1>
+          <p class="lead">这是首页样式预览。替换标题、副标题与汇报信息，在用户确认风格后再生成后续页面。</p>
+          <div class="rule"></div>
+          <div class="meta"><span>汇报人 · 姓名</span><span>部门 · 日期</span></div>
+          <aside class="notes">用一句话交代汇报背景，然后明确今天希望听众带走的核心结论。</aside>
+        </section>
+
+        <section class="slide" data-section="02 · 核心内容">
+          <p class="eyebrow">Key Messages</p>
+          <h2>一页只表达一个结论，再用三组信息支撑它</h2>
+          <div class="grid">
+            <article class="card"><span class="card-index">01 · 现状</span><h3>先建立共识</h3><p>用必要的背景和事实说明为什么现在值得讨论。</p></article>
+            <article class="card"><span class="card-index">02 · 判断</span><h3>给出核心结论</h3><p>标题直接表达观点，让听众快速理解这一页。</p></article>
+            <article class="card"><span class="card-index">03 · 行动</span><h3>落到下一步</h3><p>明确负责人、节奏和判断结果是否有效的标准。</p></article>
+          </div>
+          <aside class="notes">依次讲现状、判断和行动。不要逐字朗读卡片，用口语补充背景与例子。</aside>
+        </section>
+      </div>
+    </div>
+
+    <nav class="toolbar" aria-label="演示控制">
+      <button type="button" id="prev" aria-label="上一页">←</button>
+      <span class="counter" id="counter">1 / 2</span>
+      <button type="button" id="next" aria-label="下一页">→</button>
+      <button type="button" id="overview">总览</button>
+      <button type="button" id="notes">备注</button>
+      <button type="button" id="fullscreen">全屏</button>
+    </nav>
+  </main>
+
+  <aside class="notes-panel" id="notesPanel" hidden></aside>
+
+  <script>
+    (() => {
+      const slides = [...document.querySelectorAll('.slide')];
+      const stage = document.getElementById('stage');
+      const counter = document.getElementById('counter');
+      const notesPanel = document.getElementById('notesPanel');
+      let index = Math.max(0, Math.min(slides.length - 1, Number(location.hash.slice(1)) - 1 || 0));
+
+      function fitStage() {
+        if (document.body.classList.contains('is-overview')) return;
+        const viewport = document.querySelector('.viewport');
+        const scale = Math.min(viewport.clientWidth / 1600, viewport.clientHeight / 900);
+        stage.style.setProperty('--scale', String(scale));
+      }
+
+      function show(nextIndex) {
+        index = (nextIndex + slides.length) % slides.length;
+        slides.forEach((slide, i) => slide.classList.toggle('is-active', i === index));
+        counter.textContent = `${index + 1} / ${slides.length}`;
+        location.hash = String(index + 1);
+        if (!notesPanel.hidden) updateNotes();
+      }
+
+      function updateNotes() {
+        const notes = slides[index].querySelector('aside.notes');
+        notesPanel.textContent = notes ? notes.textContent.trim() : '本页没有演讲者备注。';
+      }
+
+      function toggleOverview() {
+        document.body.classList.toggle('is-overview');
+        notesPanel.hidden = true;
+        document.getElementById('overview').textContent = document.body.classList.contains('is-overview') ? '演示' : '总览';
+        requestAnimationFrame(fitStage);
+      }
+
+      document.getElementById('prev').addEventListener('click', () => show(index - 1));
+      document.getElementById('next').addEventListener('click', () => show(index + 1));
+      document.getElementById('overview').addEventListener('click', toggleOverview);
+      document.getElementById('notes').addEventListener('click', () => {
+        notesPanel.hidden = !notesPanel.hidden;
+        if (!notesPanel.hidden) updateNotes();
+      });
+      document.getElementById('fullscreen').addEventListener('click', () => {
+        if (!document.fullscreenElement) document.documentElement.requestFullscreen();
+        else document.exitFullscreen();
+      });
+      slides.forEach((slide, i) => slide.addEventListener('click', () => {
+        if (!document.body.classList.contains('is-overview')) return;
+        index = i; toggleOverview(); show(index);
+      }));
+      addEventListener('resize', fitStage);
+      addEventListener('keydown', (event) => {
+        if (event.key === 'ArrowLeft') show(index - 1);
+        if (event.key === 'ArrowRight' || event.key === ' ') show(index + 1);
+        if (event.key.toLowerCase() === 'o') toggleOverview();
+        if (event.key.toLowerCase() === 'n') document.getElementById('notes').click();
+        if (event.key.toLowerCase() === 'f') document.getElementById('fullscreen').click();
+        if (event.key === 'Escape' && document.body.classList.contains('is-overview')) toggleOverview();
+      });
+
+      show(index);
+      fitStage();
+    })();
+  </script>
+</body>
+</html>
